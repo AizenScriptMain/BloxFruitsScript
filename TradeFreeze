@@ -1,0 +1,456 @@
+-- StarterPlayerScripts/ToggleMenu.client.lua
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Color3Global = Color3
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+if playerGui:FindFirstChild("ToggleTestGui") then
+	playerGui.ToggleTestGui:Destroy()
+end
+
+local function mk(class, props, parent)
+	local inst = Instance.new(class)
+	for k, v in pairs(props or {}) do
+		inst[k] = v
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+local gui = mk("ScreenGui", {
+	Name = "ToggleTestGui",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, playerGui)
+
+local connections = {}
+local function track(conn)
+	table.insert(connections, conn)
+	return conn
+end
+
+gui.Destroying:Connect(function()
+	for _, conn in ipairs(connections) do
+		conn:Disconnect()
+	end
+	table.clear(connections)
+end)
+
+local function makeDraggable(handle, target)
+	local dragging, dragStart, startPos = false, nil, nil
+	track(handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, dragStart, startPos = true, input.Position, target.Position
+		end
+	end))
+	track(UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local d = input.Position - dragStart
+			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end))
+	track(UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end))
+end
+
+-- Stacked Bottom-Right Notifications
+local notifHolder = mk("Frame", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(1, -18, 1, -18),
+	AnchorPoint = Vector2.new(1, 1),
+	Size = UDim2.new(0, 260, 0.5, 0),
+}, gui)
+mk("UIListLayout", {
+	Padding = UDim.new(0, 8),
+	VerticalAlignment = Enum.VerticalAlignment.Bottom,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, notifHolder)
+
+local function notify(text, accentColor)
+	local card = mk("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundColor3 = Color3Global.fromRGB(20, 23, 30),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, notifHolder)
+	mk("UICorner", { CornerRadius = UDim.new(0, 8) }, card)
+	mk("UIStroke", { Color = Color3Global.fromRGB(55, 62, 76), Thickness = 1 }, card)
+	mk("Frame", { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = accentColor, BorderSizePixel = 0 }, card)
+	local lbl = mk("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 12, 0, 0),
+		Size = UDim2.new(1, -20, 1, -3),
+		Text = text,
+		TextColor3 = Color3Global.fromRGB(240, 244, 248),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 1,
+	}, card)
+	local bar = mk("Frame", {
+		Position = UDim2.new(0, 4, 1, -3),
+		Size = UDim2.new(1, -4, 0, 3),
+		BackgroundColor3 = accentColor,
+		BorderSizePixel = 0,
+	}, card)
+
+	TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.06 }):Play()
+	TweenService:Create(lbl, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+	local timerTween = TweenService:Create(bar, TweenInfo.new(3, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) })
+	timerTween:Play()
+
+	task.delay(3, function()
+		if not card.Parent then
+			return
+		end
+		local out1 = TweenService:Create(card, TweenInfo.new(0.35), { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0) })
+		local out2 = TweenService:Create(lbl, TweenInfo.new(0.25), { TextTransparency = 1 })
+		out1:Play()
+		out2:Play()
+		out1.Completed:Wait()
+		card:Destroy()
+	end)
+end
+
+-- Small Boot Loader
+local loader = mk("Frame", {
+	Name = "BootLoader",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	Size = UDim2.new(0, 224, 0, 62),
+	BackgroundColor3 = Color3Global.fromRGB(16, 18, 24),
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+}, gui)
+mk("UICorner", { CornerRadius = UDim.new(0, 10) }, loader)
+mk("UIStroke", { Color = Color3Global.fromRGB(85, 98, 122), Thickness = 1.2 }, loader)
+local loaderLbl = mk("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(0, 12, 0, 8),
+	Size = UDim2.new(1, -24, 0, 28),
+	Text = "loading trade freeze script",
+	TextColor3 = Color3Global.fromRGB(228, 234, 244),
+	Font = Enum.Font.GothamMedium,
+	TextSize = 12,
+}, loader)
+local loaderTrack = mk("Frame", {
+	Position = UDim2.new(0, 14, 1, -12),
+	Size = UDim2.new(1, -28, 0, 3),
+	BackgroundColor3 = Color3Global.fromRGB(36, 42, 54),
+	BorderSizePixel = 0,
+}, loader)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, loaderTrack)
+local loaderFill = mk("Frame", {
+	Size = UDim2.new(0, 0, 1, 0),
+	BackgroundColor3 = Color3Global.fromRGB(56, 189, 248),
+	BorderSizePixel = 0,
+}, loaderTrack)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, loaderFill)
+
+-- Main Panel
+local panel = mk("Frame", {
+	Name = "MainPanel",
+	Size = UDim2.new(0, 276, 0, 286),
+	Position = UDim2.new(1, 320, 0.5, -143),
+	BackgroundColor3 = Color3Global.fromRGB(16, 18, 24),
+	BorderSizePixel = 0,
+}, gui)
+mk("UICorner", { CornerRadius = UDim.new(0, 14) }, panel)
+local panelStroke = mk("UIStroke", { Thickness = 1.5 }, panel)
+mk("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3Global.fromRGB(120, 130, 150)),
+		ColorSequenceKeypoint.new(0.5, Color3Global.fromRGB(42, 48, 60)),
+		ColorSequenceKeypoint.new(1, Color3Global.fromRGB(100, 115, 135)),
+	}),
+	Rotation = 35,
+}, panelStroke)
+
+local header = mk("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1 }, panel)
+mk("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(0, 14, 0, 0),
+	Size = UDim2.new(1, -54, 1, 0),
+	Text = "trade freeze script",
+	TextColor3 = Color3Global.fromRGB(220, 226, 236),
+	Font = Enum.Font.GothamBold,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+local closeBtn = mk("TextButton", {
+	Size = UDim2.new(0, 28, 0, 28),
+	Position = UDim2.new(1, -35, 0.5, -14),
+	BackgroundColor3 = Color3Global.fromRGB(34, 38, 48),
+	Text = "X",
+	TextColor3 = Color3Global.fromRGB(210, 215, 225),
+	Font = Enum.Font.GothamBold,
+	TextSize = 13,
+	AutoButtonColor = true,
+}, header)
+mk("UICorner", { CornerRadius = UDim.new(0, 7) }, closeBtn)
+
+-- Avatar Badge
+local avatarWrap = mk("Frame", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(0, 0, 0, 42),
+	Size = UDim2.new(1, 0, 0, 112),
+}, panel)
+local ring = mk("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 0),
+	Size = UDim2.new(0, 68, 0, 68),
+	BackgroundColor3 = Color3Global.fromRGB(56, 189, 248),
+	BackgroundTransparency = 0.55,
+}, avatarWrap)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+TweenService:Create(ring, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+	Size = UDim2.new(0, 76, 0, 76),
+	BackgroundTransparency = 0.85,
+}):Play()
+
+local avatarFrame = mk("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	Size = UDim2.new(0, 62, 0, 62),
+	BackgroundColor3 = Color3Global.fromRGB(28, 32, 42),
+	ClipsDescendants = true,
+}, ring)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, avatarFrame)
+mk("UIStroke", { Color = Color3Global.fromRGB(160, 175, 200), Thickness = 1.5 }, avatarFrame)
+local avatarImg = mk("ImageLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Image = "" }, avatarFrame)
+
+task.spawn(function()
+	local ok, content = pcall(function()
+		return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+	end)
+	if ok and content and avatarImg.Parent then
+		avatarImg.Image = content
+	end
+end)
+
+mk("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(0, 12, 0, 74),
+	Size = UDim2.new(1, -24, 0, 18),
+	Text = "@" .. player.Name,
+	TextColor3 = Color3Global.fromRGB(235, 240, 248),
+	Font = Enum.Font.GothamSemibold,
+	TextSize = 13,
+}, avatarWrap)
+local statusLbl = mk("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(0, 12, 0, 92),
+	Size = UDim2.new(1, -24, 0, 16),
+	Text = "not in trade",
+	TextColor3 = Color3Global.fromRGB(239, 68, 68),
+	Font = Enum.Font.GothamBold,
+	TextSize = 11,
+}, avatarWrap)
+
+local function isSeated()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.Sit == true
+end
+
+task.spawn(function()
+	while gui.Parent do
+		local seated = isSeated()
+		statusLbl.Text = seated and "in-trade" or "not in trade"
+		statusLbl.TextColor3 = seated and Color3Global.fromRGB(34, 197, 94) or Color3Global.fromRGB(239, 68, 68)
+		task.wait(0.2)
+	end
+end)
+
+-- Sliding Pill Switches
+local function createToggleRow(index, labelText)
+	local row = mk("Frame", {
+		Size = UDim2.new(1, -28, 0, 46),
+		Position = UDim2.new(0, 14, 0, 158 + (index - 1) * 58),
+		BackgroundColor3 = Color3Global.fromRGB(24, 28, 36),
+		BorderSizePixel = 0,
+	}, panel)
+	mk("UICorner", { CornerRadius = UDim.new(0, 10) }, row)
+	mk("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 14, 0, 0),
+		Size = UDim2.new(0.5, 0, 1, 0),
+		Text = labelText,
+		TextColor3 = Color3Global.fromRGB(230, 235, 244),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, row)
+
+	local pill = mk("TextButton", {
+		Size = UDim2.new(0, 74, 0, 32),
+		Position = UDim2.new(1, -86, 0.5, -16),
+		BackgroundColor3 = Color3Global.fromRGB(52, 58, 70),
+		Text = "",
+		AutoButtonColor = false,
+	}, row)
+	mk("UICorner", { CornerRadius = UDim.new(1, 0) }, pill)
+	local rim = mk("UIStroke", { Thickness = 1.6 }, pill)
+	mk("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3Global.fromRGB(220, 228, 240)),
+			ColorSequenceKeypoint.new(0.5, Color3Global.fromRGB(95, 105, 122)),
+			ColorSequenceKeypoint.new(1, Color3Global.fromRGB(210, 220, 235)),
+		}),
+		Rotation = 90,
+	}, rim)
+
+	local stateLbl = mk("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 10, 0, 0),
+		Size = UDim2.new(1, -38, 1, 0),
+		Text = "OFF",
+		TextColor3 = Color3Global.fromRGB(235, 240, 248),
+		Font = Enum.Font.GothamBold,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, pill)
+	local thumb = mk("Frame", {
+		Size = UDim2.new(0, 26, 0, 26),
+		Position = UDim2.new(0, 3, 0.5, -13),
+		BackgroundColor3 = Color3Global.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+	}, pill)
+	mk("UICorner", { CornerRadius = UDim.new(1, 0) }, thumb)
+
+	local isOn, shaking = false, false
+	local function setVisual(on)
+		isOn = on
+		stateLbl.Text = on and "ON" or "OFF"
+		stateLbl.TextXAlignment = on and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+		stateLbl.Position = on and UDim2.new(0, 10, 0, 0) or UDim2.new(0, 28, 0, 0)
+		TweenService:Create(pill, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+			BackgroundColor3 = on and Color3Global.fromRGB(34, 197, 94) or Color3Global.fromRGB(52, 58, 70),
+		}):Play()
+		TweenService:Create(thumb, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Position = on and UDim2.new(1, -29, 0.5, -13) or UDim2.new(0, 3, 0.5, -13),
+		}):Play()
+	end
+
+	pill.MouseButton1Click:Connect(function()
+		if isOn then
+			setVisual(false)
+			return
+		end
+		if isSeated() then
+			setVisual(true)
+			notify(string.lower(labelText) .. " active", Color3Global.fromRGB(34, 197, 94))
+		else
+			notify("not able to turn on", Color3Global.fromRGB(239, 68, 68))
+			if not shaking then
+				shaking = true
+				task.spawn(function()
+					local base = pill.Position
+					for _, dx in ipairs({ -7, 7, -5, 5, -2, 0 }) do
+						local t = TweenService:Create(pill, TweenInfo.new(0.045), {
+							Position = UDim2.new(base.X.Scale, base.X.Offset + dx, base.Y.Scale, base.Y.Offset),
+						})
+						t:Play()
+						t.Completed:Wait()
+					end
+					shaking = false
+				end)
+			end
+		end
+	end)
+end
+
+createToggleRow(1, "freeze trade")
+createToggleRow(2, "force-accept")
+
+-- Collapsible Mini-Bar
+local miniBar = mk("Frame", {
+	Name = "MiniBar",
+	Size = UDim2.new(0, 206, 0, 40),
+	Position = UDim2.new(0.5, -103, 0.15, 0),
+	BackgroundColor3 = Color3Global.fromRGB(16, 18, 24),
+	Visible = false,
+	BorderSizePixel = 0,
+}, gui)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, miniBar)
+mk("UIStroke", { Color = Color3Global.fromRGB(90, 105, 130), Thickness = 1.4 }, miniBar)
+mk("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.new(0, 14, 0, 0),
+	Size = UDim2.new(1, -86, 1, 0),
+	Text = "trade freeze script",
+	TextColor3 = Color3Global.fromRGB(230, 236, 246),
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, miniBar)
+local plusBtn = mk("TextButton", {
+	Size = UDim2.new(0, 26, 0, 26),
+	Position = UDim2.new(1, -64, 0.5, -13),
+	BackgroundColor3 = Color3Global.fromRGB(34, 197, 94),
+	Text = "+",
+	TextColor3 = Color3Global.fromRGB(255, 255, 255),
+	Font = Enum.Font.GothamBold,
+	TextSize = 16,
+}, miniBar)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, plusBtn)
+local destroyBtn = mk("TextButton", {
+	Size = UDim2.new(0, 26, 0, 26),
+	Position = UDim2.new(1, -33, 0.5, -13),
+	BackgroundColor3 = Color3Global.fromRGB(239, 68, 68),
+	Text = "X",
+	TextColor3 = Color3Global.fromRGB(255, 255, 255),
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+}, miniBar)
+mk("UICorner", { CornerRadius = UDim.new(1, 0) }, destroyBtn)
+
+closeBtn.MouseButton1Click:Connect(function()
+	miniBar.Position = UDim2.new(0, panel.AbsolutePosition.X, 0, panel.AbsolutePosition.Y)
+	panel.Visible = false
+	miniBar.Visible = true
+end)
+plusBtn.MouseButton1Click:Connect(function()
+	panel.Position = UDim2.new(0, miniBar.AbsolutePosition.X, 0, miniBar.AbsolutePosition.Y)
+	miniBar.Visible = false
+	panel.Visible = true
+end)
+destroyBtn.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+makeDraggable(header, panel)
+makeDraggable(miniBar, miniBar)
+
+-- Loader -> Smooth Entrance Tween
+task.spawn(function()
+	local fillTween = TweenService:Create(loaderFill, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.new(1, 0, 1, 0),
+	})
+	fillTween:Play()
+	fillTween.Completed:Wait()
+	if not gui.Parent then
+		return
+	end
+
+	local fadeCard = TweenService:Create(loader, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+	local fadeText = TweenService:Create(loaderLbl, TweenInfo.new(0.2), { TextTransparency = 1 })
+	fadeCard:Play()
+	fadeText:Play()
+	fadeCard.Completed:Wait()
+	loader:Destroy()
+
+	if panel.Parent then
+		TweenService:Create(panel, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = UDim2.new(1, -304, 0.5, -143),
+		}):Play()
+	end
+end)
