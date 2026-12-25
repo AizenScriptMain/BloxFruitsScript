@@ -1,0 +1,709 @@
+-- language: Luau, file: onion13_loader.client.lua, runtime: Roblox Client, target: Locked High-Contrast ScreenGui
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local THEME = {
+	Green = Color3.fromRGB(0, 232, 96),
+	GreenDark = Color3.fromRGB(0, 148, 58),
+	GreenGlow = Color3.fromRGB(162, 255, 208),
+	Bg = Color3.fromRGB(9, 11, 14),
+	Surface = Color3.fromRGB(16, 19, 24),
+	Track = Color3.fromRGB(5, 7, 9),
+	NodeBlack = Color3.fromRGB(8, 10, 13),
+	Line = Color3.fromRGB(34, 41, 50),
+	Text = Color3.fromRGB(244, 248, 252),
+	Muted = Color3.fromRGB(130, 142, 158),
+	Amber = Color3.fromRGB(255, 198, 56),
+}
+
+local function font_or_fallback(name, weight, fallback)
+	local ok, f = pcall(function()
+		return Font.fromName(name, weight, Enum.FontStyle.Normal)
+	end)
+	return (ok and f) or Font.fromEnum(fallback)
+end
+
+local F_BOLD = font_or_fallback("BuilderSans", Enum.FontWeight.Bold, Enum.Font.GothamBlack)
+local F_MED = font_or_fallback("BuilderSans", Enum.FontWeight.Medium, Enum.Font.GothamMedium)
+local F_MONO = font_or_fallback("RobotoMono", Enum.FontWeight.Medium, Enum.Font.Code)
+
+for _, name in ipairs({ "ONION13_Loader", "ONION13_TipToast" }) do
+	local old = playerGui:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+end
+
+local oldFlag = player:FindFirstChild("ONION13_LoaderDisabled")
+if oldFlag then
+	oldFlag:Destroy()
+end
+
+local disabledFlag = Instance.new("BoolValue")
+disabledFlag.Name = "ONION13_LoaderDisabled"
+disabledFlag.Value = false
+disabledFlag.Parent = player
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ONION13_Loader"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+local sfxFolder = Instance.new("Folder")
+sfxFolder.Name = "LoaderSFX"
+sfxFolder.Parent = gui
+
+local function make_sfx(name, id, vol, pitch)
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = id
+	s.Volume = vol
+	s.PlaybackSpeed = pitch or 1
+	s.Parent = sfxFolder
+	return s
+end
+
+local sfxBoot = make_sfx("Boot", "rbxassetid://9114223126", 0.28, 1.0)
+local sfxTick = make_sfx("Tick", "rbxassetid://6042053626", 0.10, 1.25)
+local sfxWarn = make_sfx("Warn", "rbxassetid://9120296999", 0.22, 0.92)
+local sfxStall = make_sfx("Stall", "rbxassetid://9114221580", 0.22, 0.76)
+
+local function play_sfx(s, jitter)
+	pcall(function()
+		if s and s.Parent then
+			if jitter then
+				s.PlaybackSpeed = math.clamp(s.PlaybackSpeed + jitter, 0.5, 2.0)
+			end
+			s:Play()
+		end
+	end)
+end
+
+-- Pinned non-draggable card (zero close/minimize chrome, zero drag hooks)
+local card = Instance.new("Frame")
+card.Name = "LoaderCard"
+card.AnchorPoint = Vector2.new(0.5, 0.5)
+card.Position = UDim2.fromScale(0.5, 0.54)
+card.Size = UDim2.fromScale(0.68, 0.62)
+card.BackgroundColor3 = THEME.Bg
+card.BackgroundTransparency = 1
+card.BorderSizePixel = 0
+card.Active = false
+card.ClipsDescendants = true
+card.Parent = gui
+
+local cardScale = Instance.new("UIScale")
+cardScale.Scale = 0.92
+cardScale.Parent = card
+
+Instance.new("UICorner", card).CornerRadius = UDim.new(0, 14)
+
+local cardStroke = Instance.new("UIStroke")
+cardStroke.Color = THEME.Line
+cardStroke.Thickness = 1.5
+cardStroke.Transparency = 1
+cardStroke.Parent = card
+
+local strokeGrad = Instance.new("UIGradient")
+strokeGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, THEME.Line),
+	ColorSequenceKeypoint.new(0.5, THEME.Green),
+	ColorSequenceKeypoint.new(1, THEME.Line),
+})
+strokeGrad.Parent = cardStroke
+
+local sizeLim = Instance.new("UISizeConstraint")
+sizeLim.MinSize = Vector2.new(340, 275)
+sizeLim.MaxSize = Vector2.new(740, 490)
+sizeLim.Parent = card
+
+Instance.new("UIAspectRatioConstraint", card).AspectRatio = 1.56
+
+local glow = Instance.new("ImageLabel")
+glow.AnchorPoint = Vector2.new(0.5, 0.38)
+glow.Position = UDim2.fromScale(0.5, 0.42)
+glow.Size = UDim2.fromScale(0.75, 0.55)
+glow.BackgroundTransparency = 1
+glow.Image = "rbxassetid://5028857084"
+glow.ImageColor3 = THEME.Green
+glow.ImageTransparency = 0.91
+glow.ZIndex = 1
+glow.Parent = card
+
+-- Top green header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0.145, 0)
+header.BackgroundColor3 = THEME.Green
+header.BorderSizePixel = 0
+header.Active = false
+header.ZIndex = 4
+header.Parent = card
+
+local headerGrad = Instance.new("UIGradient")
+headerGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, THEME.Green),
+	ColorSequenceKeypoint.new(1, THEME.GreenDark),
+})
+headerGrad.Parent = header
+
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 14)
+
+local headerFix = Instance.new("Frame")
+headerFix.Position = UDim2.new(0, 0, 0.5, 0)
+headerFix.Size = UDim2.new(1, 0, 0.5, 0)
+headerFix.BackgroundColor3 = THEME.Green
+headerFix.BorderSizePixel = 0
+headerFix.Active = false
+headerFix.ZIndex = 4
+headerFix.Parent = header
+headerGrad:Clone().Parent = headerFix
+
+-- Reference-matched ribbed golden onion emblem (first screenshots)
+local onionWrap = Instance.new("Frame")
+onionWrap.AnchorPoint = Vector2.new(0, 0.5)
+onionWrap.Position = UDim2.new(0.024, 0, 0.52, 0)
+onionWrap.Size = UDim2.new(0.072, 0, 0.80, 0)
+onionWrap.BackgroundTransparency = 1
+onionWrap.ZIndex = 5
+onionWrap.Parent = header
+Instance.new("UIAspectRatioConstraint", onionWrap).AspectRatio = 1
+
+local tipCone = Instance.new("Frame")
+tipCone.AnchorPoint = Vector2.new(0.5, 0)
+tipCone.Position = UDim2.fromScale(0.5, 0.03)
+tipCone.Size = UDim2.fromScale(0.18, 0.30)
+tipCone.BackgroundColor3 = Color3.fromRGB(228, 168, 72)
+tipCone.BorderSizePixel = 0
+tipCone.ZIndex = 5
+tipCone.Parent = onionWrap
+Instance.new("UICorner", tipCone).CornerRadius = UDim.new(1, 0)
+
+local onionBulb = Instance.new("Frame")
+onionBulb.AnchorPoint = Vector2.new(0.5, 0.5)
+onionBulb.Position = UDim2.fromScale(0.5, 0.60)
+onionBulb.Size = UDim2.fromScale(0.90, 0.72)
+onionBulb.BackgroundColor3 = Color3.fromRGB(238, 184, 88)
+onionBulb.BorderSizePixel = 0
+onionBulb.ClipsDescendants = true
+onionBulb.ZIndex = 6
+onionBulb.Parent = onionWrap
+Instance.new("UICorner", onionBulb).CornerRadius = UDim.new(0.52, 0)
+
+local bulbGrad = Instance.new("UIGradient")
+bulbGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(204, 140, 52)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(252, 218, 134)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(204, 140, 52)),
+})
+bulbGrad.Parent = bulbGrad and onionBulb or onionBulb
+
+for _, foldX in ipairs({ 0.24, 0.42, 0.58, 0.76 }) do
+	local fold = Instance.new("Frame")
+	fold.AnchorPoint = Vector2.new(0.5, 0.5)
+	fold.Position = UDim2.fromScale(foldX, 0.5)
+	fold.Size = UDim2.new(0, 1.4, 1.15, 0)
+	fold.BackgroundColor3 = Color3.fromRGB(190, 126, 46)
+	fold.BackgroundTransparency = 0.35
+	fold.BorderSizePixel = 0
+	fold.ZIndex = 7
+	fold.Parent = onionBulb
+end
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.BackgroundTransparency = 1
+titleLbl.Position = UDim2.new(0.108, 0, 0.14, 0)
+titleLbl.Size = UDim2.new(0.85, 0, 0.72, 0)
+titleLbl.FontFace = F_BOLD
+titleLbl.Text = "ONION13"
+titleLbl.TextColor3 = THEME.Bg
+titleLbl.TextScaled = true
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.ZIndex = 5
+titleLbl.Parent = header
+
+-- Profile strip
+local profileCard = Instance.new("Frame")
+profileCard.AnchorPoint = Vector2.new(0.5, 0)
+profileCard.Position = UDim2.new(0.5, 0, 0.195, 0)
+profileCard.Size = UDim2.new(0.91, 0, 0.27, 0)
+profileCard.BackgroundColor3 = THEME.Surface
+profileCard.BorderSizePixel = 0
+profileCard.ZIndex = 3
+profileCard.Parent = card
+Instance.new("UICorner", profileCard).CornerRadius = UDim.new(0, 11)
+
+local pStroke = Instance.new("UIStroke")
+pStroke.Color = THEME.Line
+pStroke.Thickness = 1
+pStroke.Parent = profileCard
+
+local avatarRing = Instance.new("Frame")
+avatarRing.AnchorPoint = Vector2.new(0, 0.5)
+avatarRing.Position = UDim2.new(0.04, 0, 0.5, 0)
+avatarRing.Size = UDim2.new(0, 68, 0, 68)
+avatarRing.BackgroundColor3 = THEME.Track
+avatarRing.BorderSizePixel = 0
+avatarRing.ZIndex = 4
+avatarRing.Parent = profileCard
+Instance.new("UICorner", avatarRing).CornerRadius = UDim.new(1, 0)
+
+local avStroke = Instance.new("UIStroke")
+avStroke.Color = THEME.Green
+avStroke.Thickness = 2
+avStroke.Parent = avatarRing
+
+local avatarImg = Instance.new("ImageLabel")
+avatarImg.AnchorPoint = Vector2.new(0.5, 0.5)
+avatarImg.Position = UDim2.fromScale(0.5, 0.5)
+avatarImg.Size = UDim2.new(1, -4, 1, -4)
+avatarImg.BackgroundTransparency = 1
+avatarImg.ScaleType = Enum.ScaleType.Crop
+avatarImg.ZIndex = 5
+avatarImg.Parent = avatarRing
+Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(1, 0)
+
+task.spawn(function()
+	local content, ok = Players:GetUserThumbnailAsync(
+		player.UserId,
+		Enum.ThumbnailType.HeadShot,
+		Enum.ThumbnailSize.Size150x150
+	)
+	if ok and avatarImg.Parent then
+		avatarImg.Image = content
+	end
+end)
+
+local userLbl = Instance.new("TextLabel")
+userLbl.Position = UDim2.new(0.20, 0, 0.20, 0)
+userLbl.Size = UDim2.new(0.75, 0, 0.36, 0)
+userLbl.BackgroundTransparency = 1
+userLbl.FontFace = F_BOLD
+userLbl.Text = "@" .. player.Name
+userLbl.TextColor3 = THEME.Text
+userLbl.TextScaled = true
+userLbl.TextXAlignment = Enum.TextXAlignment.Left
+userLbl.ZIndex = 4
+userLbl.Parent = profileCard
+
+local roleLbl = Instance.new("TextLabel")
+roleLbl.Position = UDim2.new(0.20, 0, 0.58, 0)
+roleLbl.Size = UDim2.new(0.75, 0, 0.24, 0)
+roleLbl.BackgroundTransparency = 1
+roleLbl.FontFace = F_MONO
+roleLbl.Text = "PVP RUNTIME  //  CLIENT BOUND"
+roleLbl.TextColor3 = THEME.Muted
+roleLbl.TextScaled = true
+roleLbl.TextXAlignment = Enum.TextXAlignment.Left
+roleLbl.ZIndex = 4
+roleLbl.Parent = profileCard
+
+-- Status & log
+local statusLbl = Instance.new("TextLabel")
+statusLbl.AnchorPoint = Vector2.new(0.5, 0)
+statusLbl.Position = UDim2.new(0.5, 0, 0.525, 0)
+statusLbl.Size = UDim2.new(0.91, 0, 0.072, 0)
+statusLbl.BackgroundTransparency = 1
+statusLbl.FontFace = F_MED
+statusLbl.Text = "Settling up safe executor environment..."
+statusLbl.TextColor3 = THEME.Text
+statusLbl.TextScaled = true
+statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+statusLbl.ZIndex = 4
+statusLbl.Parent = card
+
+local logLbl = Instance.new("TextLabel")
+logLbl.AnchorPoint = Vector2.new(0.5, 0)
+logLbl.Position = UDim2.new(0.5, 0, 0.602, 0)
+logLbl.Size = UDim2.new(0.91, 0, 0.055, 0)
+logLbl.BackgroundTransparency = 1
+logLbl.FontFace = F_MONO
+logLbl.Text = "Mounting combat bridge..."
+logLbl.TextColor3 = THEME.Muted
+logLbl.TextScaled = true
+logLbl.TextXAlignment = Enum.TextXAlignment.Left
+logLbl.ZIndex = 4
+logLbl.Parent = card
+
+-- Heavy multi-layer bar + calibration ticks + dark lead node in front of fill
+local barOuter = Instance.new("Frame")
+barOuter.AnchorPoint = Vector2.new(0.5, 0)
+barOuter.Position = UDim2.new(0.5, 0, 0.684, 0)
+barOuter.Size = UDim2.new(0.91, 0, 0.104, 0)
+barOuter.BackgroundColor3 = THEME.Surface
+barOuter.BorderSizePixel = 0
+barOuter.ZIndex = 4
+barOuter.Parent = card
+Instance.new("UICorner", barOuter).CornerRadius = UDim.new(1, 0)
+
+local outerStroke = Instance.new("UIStroke")
+outerStroke.Color = THEME.Line
+outerStroke.Thickness = 1.4
+outerStroke.Parent = barOuter
+
+local barTrack = Instance.new("Frame")
+barTrack.AnchorPoint = Vector2.new(0.5, 0.5)
+barTrack.Position = UDim2.fromScale(0.5, 0.5)
+barTrack.Size = UDim2.new(1, -6, 1, -6)
+barTrack.BackgroundColor3 = THEME.Track
+barTrack.BorderSizePixel = 0
+barTrack.ClipsDescendants = true
+barTrack.ZIndex = 5
+barTrack.Parent = barOuter
+Instance.new("UICorner", barTrack).CornerRadius = UDim.new(1, 0)
+
+for _, t in ipairs({ 0.2, 0.4, 0.6, 0.8, 0.95 }) do
+	local tick = Instance.new("Frame")
+	tick.AnchorPoint = Vector2.new(0.5, 0.5)
+	tick.Position = UDim2.new(t, 0, 0.5, 0)
+	tick.Size = UDim2.new(0, 1, 0.55, 0)
+	tick.BackgroundColor3 = THEME.Line
+	tick.BackgroundTransparency = 0.55
+	tick.BorderSizePixel = 0
+	tick.ZIndex = 6
+	tick.Parent = barTrack
+end
+
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.new(0, 0, 1, 0)
+barFill.BackgroundColor3 = THEME.Green
+barFill.BorderSizePixel = 0
+barFill.ClipsDescendants = true
+barFill.ZIndex = 7
+barFill.Parent = barTrack
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+
+local fillGrad = Instance.new("UIGradient")
+fillGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, THEME.GreenDark),
+	ColorSequenceKeypoint.new(0.65, THEME.Green),
+	ColorSequenceKeypoint.new(1, THEME.GreenGlow),
+})
+fillGrad.Parent = barFill
+
+local sheen = Instance.new("Frame")
+sheen.Size = UDim2.new(0.36, 0, 1, 0)
+sheen.Position = UDim2.new(-0.4, 0, 0, 0)
+sheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+sheen.BackgroundTransparency = 0.68
+sheen.BorderSizePixel = 0
+sheen.ZIndex = 8
+sheen.Parent = barFill
+
+local sheenGrad = Instance.new("UIGradient")
+sheenGrad.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.5, 0.2),
+	NumberSequenceKeypoint.new(1, 1),
+})
+sheenGrad.Parent = sheen
+
+local leadNode = Instance.new("Frame")
+leadNode.AnchorPoint = Vector2.new(0.5, 0.5)
+leadNode.Position = UDim2.new(0, 0, 0.5, 0)
+leadNode.Size = UDim2.new(0, 22, 0, 22)
+leadNode.BackgroundColor3 = THEME.NodeBlack
+leadNode.BorderSizePixel = 0
+leadNode.ZIndex = 10
+leadNode.Parent = barOuter
+Instance.new("UICorner", leadNode).CornerRadius = UDim.new(1, 0)
+
+local leadNodeStroke = Instance.new("UIStroke")
+leadNodeStroke.Color = THEME.GreenGlow
+leadNodeStroke.Thickness = 2
+leadNodeStroke.Parent = leadNode
+
+local nodeCore = Instance.new("Frame")
+nodeCore.AnchorPoint = Vector2.new(0.5, 0.5)
+nodeCore.Position = UDim2.fromScale(0.5, 0.5)
+nodeCore.Size = UDim2.fromOffset(6, 6)
+nodeCore.BackgroundColor3 = THEME.Green
+nodeCore.BorderSizePixel = 0
+nodeCore.ZIndex = 11
+nodeCore.Parent = leadNode
+Instance.new("UICorner", nodeCore).CornerRadius = UDim.new(1, 0)
+
+local function spawn_spark(xScale)
+	if not barTrack.Parent then
+		return
+	end
+	local sp = Instance.new("Frame")
+	sp.AnchorPoint = Vector2.new(0.5, 0.5)
+	sp.Position = UDim2.new(xScale, 0, 0.5, 0)
+	sp.Size = UDim2.fromOffset(5, 5)
+	sp.BackgroundColor3 = THEME.GreenGlow
+	sp.BorderSizePixel = 0
+	sp.ZIndex = 9
+	sp.Parent = barTrack
+	Instance.new("UICorner", sp).CornerRadius = UDim.new(1, 0)
+	local tw = TweenService:Create(sp, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = UDim2.new(math.clamp(xScale + (math.random() - 0.5) * 0.04, 0, 1), 0, (math.random() - 0.5) * 1.1 + 0.5, 0),
+		Size = UDim2.fromOffset(1, 1),
+		BackgroundTransparency = 1,
+	})
+	tw:Play()
+	tw.Completed:Connect(function()
+		sp:Destroy()
+	end)
+end
+
+-- Footer row
+local subLbl = Instance.new("TextLabel")
+subLbl.AnchorPoint = Vector2.new(0, 0)
+subLbl.Position = UDim2.new(0.045, 0, 0.815, 0)
+subLbl.Size = UDim2.new(0.70, 0, 0.082, 0)
+subLbl.BackgroundTransparency = 1
+subLbl.FontFace = F_MONO
+subLbl.Text = ""
+subLbl.TextColor3 = THEME.Amber
+subLbl.TextScaled = true
+subLbl.TextXAlignment = Enum.TextXAlignment.Left
+subLbl.ZIndex = 4
+subLbl.Parent = card
+
+local pctLbl = Instance.new("TextLabel")
+pctLbl.AnchorPoint = Vector2.new(1, 0)
+pctLbl.Position = UDim2.new(0.955, 0, 0.815, 0)
+pctLbl.Size = UDim2.new(0.22, 0, 0.082, 0)
+pctLbl.BackgroundTransparency = 1
+pctLbl.FontFace = F_MONO
+pctLbl.Text = "0%"
+pctLbl.TextColor3 = THEME.Green
+pctLbl.TextScaled = true
+pctLbl.TextXAlignment = Enum.TextXAlignment.Right
+pctLbl.ZIndex = 4
+pctLbl.Parent = card
+
+-- Non-transparent bottom-right TIP toast (slides in at 98%, auto-dismisses in 5-8s)
+local toastGui = Instance.new("ScreenGui")
+toastGui.Name = "ONION13_TipToast"
+toastGui.ResetOnSpawn = false
+toastGui.IgnoreGuiInset = true
+toastGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+toastGui.Parent = playerGui
+
+local toast = Instance.new("Frame")
+toast.AnchorPoint = Vector2.new(1, 1)
+toast.Position = UDim2.new(0.98, 0, 1.25, 0)
+toast.Size = UDim2.new(0.32, 0, 0.13, 0)
+toast.BackgroundColor3 = THEME.Bg
+toast.BackgroundTransparency = 0
+toast.BorderSizePixel = 0
+toast.Active = false
+toast.ClipsDescendants = true
+toast.Parent = toastGui
+Instance.new("UICorner", toast).CornerRadius = UDim.new(0, 10)
+
+local toastStroke = Instance.new("UIStroke")
+toastStroke.Color = THEME.Green
+toastStroke.Thickness = 1.5
+toastStroke.Parent = toast
+
+local toastLim = Instance.new("UISizeConstraint")
+toastLim.MinSize = Vector2.new(240, 72)
+toastLim.MaxSize = Vector2.new(400, 102)
+toastLim.Parent = toast
+
+local toastHead = Instance.new("Frame")
+toastHead.Size = UDim2.new(1, 0, 0.30, 0)
+toastHead.BackgroundColor3 = THEME.Green
+toastHead.BorderSizePixel = 0
+toastHead.Parent = toast
+
+local toastTitle = Instance.new("TextLabel")
+toastTitle.Position = UDim2.new(0.05, 0, 0, 0)
+toastTitle.Size = UDim2.new(0.9, 0, 1, 0)
+toastTitle.BackgroundTransparency = 1
+toastTitle.FontFace = F_BOLD
+toastTitle.Text = "TIP"
+toastTitle.TextColor3 = THEME.Bg
+toastTitle.TextScaled = true
+toastTitle.TextXAlignment = Enum.TextXAlignment.Left
+toastTitle.Parent = toastHead
+
+local toastMsg = Instance.new("TextLabel")
+toastMsg.Position = UDim2.new(0.05, 0, 0.36, 0)
+toastMsg.Size = UDim2.new(0.9, 0, 0.56, 0)
+toastMsg.BackgroundTransparency = 1
+toastMsg.FontFace = F_MED
+toastMsg.Text = "Tip: if the loading is taking time, it's because of your internet speed."
+toastMsg.TextColor3 = THEME.Text
+toastMsg.TextScaled = true
+toastMsg.TextXAlignment = Enum.TextXAlignment.Left
+toastMsg.TextWrapped = true
+toastMsg.Parent = toast
+
+local rng = Random.new()
+local toastShown = false
+
+local function show_tip_at_98()
+	if toastShown or not toast.Parent then
+		return
+	end
+	toastShown = true
+	TweenService:Create(toast, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0.98, 0, 0.965, 0),
+	}):Play()
+
+	local life = rng:NextNumber(5.0, 8.0)
+	task.delay(life, function()
+		if not toast.Parent then
+			return
+		end
+		local outTw = TweenService:Create(toast, TweenInfo.new(0.40, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Position = UDim2.new(0.98, 0, 1.25, 0),
+		})
+		outTw:Play()
+		outTw.Completed:Connect(function()
+			if toastGui and toastGui.Parent then
+				toastGui:Destroy()
+			end
+		end)
+	end)
+end
+
+-- Continuous VFX
+local elapsed = 0
+local vfxConn = RunService.RenderStepped:Connect(function(dt)
+	if not gui.Parent then
+		return
+	end
+	elapsed += dt
+	strokeGrad.Rotation = (elapsed * 38) % 360
+	sheen.Position = UDim2.new(sheen.Position.X.Scale + dt * 0.65, 0, 0, 0)
+	if sheen.Position.X.Scale > 1.25 then
+		sheen.Position = UDim2.new(-0.4, 0, 0, 0)
+	end
+	local pulse = 0.5 + 0.5 * math.sin(elapsed * 3.0)
+	avStroke.Thickness = 1.8 + pulse * 1.0
+	leadNodeStroke.Thickness = 1.6 + pulse * 1.1
+end)
+
+gui.Destroying:Connect(function()
+	if vfxConn then
+		vfxConn:Disconnect()
+	end
+	if toastGui and toastGui.Parent then
+		toastGui:Destroy()
+	end
+end)
+
+play_sfx(sfxBoot, 0)
+TweenService:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+	Position = UDim2.fromScale(0.5, 0.5),
+	BackgroundTransparency = 0,
+}):Play()
+TweenService:Create(cardScale, TweenInfo.new(0.52, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	Scale = 1,
+}):Play()
+TweenService:Create(cardStroke, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	Transparency = 0,
+}):Play()
+
+local currentPct = 0
+local stalledAt98 = false
+
+local EXTRA_LINES = {
+	"Settling up safe executor environment...",
+	"Checking client thread hooks...",
+	"Bypassing anticheats to prevent ban risks...",
+	"Getting modules of the PvP script...",
+	"Mapping combat remotes & cooldowns...",
+	"Syncing hitbox offsets for current server...",
+	"Verifying executor identity table...",
+	"Injecting clean state wrappers...",
+	"Disabling script bypass detection...",
+	"Hang on, you are almost there...",
+}
+
+local LOG_LINES = {
+	"Mounting combat bridge...",
+	"Verifying client hooks...",
+	"Syncing combat tables...",
+	"Checking server latency...",
+	"Patching guard checks...",
+}
+
+local function is_aborted()
+	return disabledFlag.Value or not gui.Parent
+end
+
+local function set_progress(pct)
+	if is_aborted() then
+		return
+	end
+	currentPct = math.clamp(pct, 0, 98)
+	pctLbl.Text = string.format("%d%%", math.floor(currentPct))
+	local s = currentPct / 100
+	TweenService:Create(barFill, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = UDim2.new(s, 0, 1, 0),
+	}):Play()
+	TweenService:Create(leadNode, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = UDim2.new(s, 0, 0.5, 0),
+	}):Play()
+	spawn_spark(s)
+	play_sfx(sfxTick, rng:NextNumber(-0.08, 0.08))
+end
+
+task.spawn(function()
+	local i, l = 1, 1
+	while not is_aborted() and not stalledAt98 do
+		if currentPct < 80 then
+			statusLbl.Text = EXTRA_LINES[i]
+			i = (i % #EXTRA_LINES) + 1
+			logLbl.Text = LOG_LINES[l]
+			l = (l % #LOG_LINES) + 1
+			task.wait(rng:NextNumber(1.1, 2.2))
+		elseif currentPct < 95 then
+			statusLbl.Text = "Disabling script bypass detection..."
+			logLbl.Text = "Stripping telemetry guards..."
+			task.wait(1.6)
+		else
+			statusLbl.Text = "Hang on, you are almost there..."
+			logLbl.Text = "Waiting on final signature sync..."
+			task.wait(2.0)
+		end
+	end
+end)
+
+task.spawn(function()
+	while currentPct < 40 and not is_aborted() do
+		set_progress(currentPct + rng:NextInteger(2, 6))
+		task.wait(rng:NextNumber(0.8, 1.9))
+	end
+	while currentPct < 80 and not is_aborted() do
+		set_progress(currentPct + rng:NextInteger(1, 5))
+		task.wait(rng:NextNumber(1.1, 2.4))
+	end
+	if is_aborted() then
+		return
+	end
+
+	subLbl.Text = "Crucial part!"
+	play_sfx(sfxWarn, 0)
+	while currentPct < 95 and not is_aborted() do
+		set_progress(currentPct + 1)
+		task.wait(rng:NextNumber(2.4, 3.8))
+	end
+
+	for _ = 1, 3 do
+		if is_aborted() then
+			return
+		end
+		set_progress(currentPct + 1)
+		task.wait(rng:NextNumber(7.5, 11.5))
+	end
+
+	stalledAt98 = true
+	set_progress(98)
+	play_sfx(sfxStall, 0)
+	statusLbl.Text = "Finalizing PvP combat tables..."
+	logLbl.Text = "Verifying signature handshake..."
+	subLbl.Text = "Crucial part! Verifying signatures..."
+	show_tip_at_98()
+end)
