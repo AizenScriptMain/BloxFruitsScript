@@ -1,0 +1,367 @@
+-- 🎄 TRADE FREEZ CHRISTMAS EDITION
+-- Roblox Studio LocalScript
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+local C = {
+    Background = Color3.fromRGB(12, 18, 16),
+    Panel = Color3.fromRGB(19, 30, 25),
+    Green = Color3.fromRGB(40, 220, 125),
+    Red = Color3.fromRGB(235, 65, 75),
+    Gold = Color3.fromRGB(255, 205, 90),
+    White = Color3.fromRGB(245, 250, 245),
+    Muted = Color3.fromRGB(155, 175, 160)
+}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "TRADE_FREEZ_CHRISTMAS"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(0, 0)
+main.Position = UDim2.new(0.5, -195, 0.5, -155)
+main.BackgroundColor3 = C.Background
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius =
+    UDim.new(0, 16)
+
+local border = Instance.new("UIStroke")
+border.Color = C.Green
+border.Thickness = 2
+border.Parent = main
+
+-- Animated border
+task.spawn(function()
+    while gui.Parent do
+        for _, color in ipairs({C.Green, C.Gold, C.Red}) do
+            if not gui.Parent then break end
+
+            TweenService:Create(border,
+                TweenInfo.new(1.2),
+                {Color = color}
+            ):Play()
+
+            task.wait(1.2)
+        end
+    end
+end)
+
+-- Header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 65)
+header.BackgroundColor3 = C.Panel
+header.BorderSizePixel = 0
+header.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -110, 0, 35)
+title.Position = UDim2.fromOffset(17, 7)
+title.BackgroundTransparency = 1
+title.Text = "🎄 TRADE FREEZ"
+title.TextColor3 = C.Green
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 23
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -110, 0, 17)
+subtitle.Position = UDim2.fromOffset(19, 40)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "❄ CHRISTMAS SPECIAL 2026"
+subtitle.TextColor3 = C.Gold
+subtitle.Font = Enum.Font.GothamBold
+subtitle.TextSize = 10
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Parent = header
+
+-- Header buttons
+local function headerButton(text, x, color)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(30, 30)
+    b.Position = UDim2.new(1, x, 0, 17)
+    b.BackgroundColor3 = color
+    b.Text = text
+    b.TextColor3 = C.White
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 19
+    b.Parent = header
+
+    Instance.new("UICorner", b).CornerRadius =
+        UDim.new(0, 8)
+
+    return b
+end
+
+local minimize = headerButton("−", -78, C.Green)
+local close = headerButton("×", -39, C.Red)
+
+-- Snowflakes
+local snowContainer = Instance.new("Frame")
+snowContainer.Size = UDim2.new(1, 0, 1, -65)
+snowContainer.Position = UDim2.fromOffset(0, 65)
+snowContainer.BackgroundTransparency = 1
+snowContainer.ClipsDescendants = true
+snowContainer.ZIndex = 1
+snowContainer.Parent = main
+
+local snowSymbols = {"❄", "✦", "❅"}
+
+task.spawn(function()
+    while gui.Parent do
+        local snow = Instance.new("TextLabel")
+        snow.BackgroundTransparency = 1
+        snow.Text = snowSymbols[math.random(1, #snowSymbols)]
+        snow.TextColor3 = C.White
+        snow.TextTransparency = 0.35
+        snow.TextSize = math.random(10, 18)
+        snow.Size = UDim2.fromOffset(25, 25)
+        snow.Position = UDim2.new(math.random(), 0, 0, -25)
+        snow.ZIndex = 1
+        snow.Parent = snowContainer
+
+        local duration = math.random(4, 8)
+
+        TweenService:Create(snow,
+            TweenInfo.new(duration, Enum.EasingStyle.Linear),
+            {
+                Position = UDim2.new(
+                    snow.Position.X.Scale,
+                    0, 1, 20
+                ),
+                Rotation = math.random(-180, 180)
+            }
+        ):Play()
+
+        task.delay(duration, function()
+            if snow.Parent then snow:Destroy() end
+        end)
+
+        task.wait(0.25)
+    end
+end)
+
+-- Content
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, 0, 1, -65)
+content.Position = UDim2.fromOffset(0, 65)
+content.BackgroundTransparency = 1
+content.ZIndex = 2
+content.Parent = main
+
+local heading = Instance.new("TextLabel")
+heading.Size = UDim2.new(1, 0, 0, 35)
+heading.Position = UDim2.fromOffset(0, 10)
+heading.BackgroundTransparency = 1
+heading.Text = "✨ Welcome to the North Pole!"
+heading.TextColor3 = C.White
+heading.Font = Enum.Font.GothamBold
+heading.TextSize = 16
+heading.Parent = content
+
+local description = Instance.new("TextLabel")
+description.Size = UDim2.new(1, -30, 0, 25)
+description.Position = UDim2.fromOffset(15, 43)
+description.BackgroundTransparency = 1
+description.Text = "Enter your key to unlock Trade Freez."
+description.TextColor3 = C.Muted
+description.Font = Enum.Font.Gotham
+description.TextSize = 12
+description.Parent = content
+
+-- Key input
+local keyBox = Instance.new("TextBox")
+keyBox.Size = UDim2.new(1, -40, 0, 44)
+keyBox.Position = UDim2.fromOffset(20, 80)
+keyBox.BackgroundColor3 = C.Panel
+keyBox.PlaceholderText = "❄  Enter your key..."
+keyBox.Text = ""
+keyBox.TextColor3 = C.White
+keyBox.PlaceholderColor3 = C.Muted
+keyBox.Font = Enum.Font.Gotham
+keyBox.TextSize = 14
+keyBox.ClearTextOnFocus = false
+keyBox.ZIndex = 3
+keyBox.Parent = content
+
+Instance.new("UICorner", keyBox).CornerRadius =
+    UDim.new(0, 9)
+
+local inputBorder = Instance.new("UIStroke")
+inputBorder.Color = C.Green
+inputBorder.Thickness = 1.5
+inputBorder.Parent = keyBox
+
+-- Buttons
+local function createButton(name, text, x, color)
+    local b = Instance.new("TextButton")
+    b.Name = name
+    b.Size = UDim2.fromOffset(160, 43)
+    b.Position = UDim2.fromOffset(x, 140)
+    b.BackgroundColor3 = color
+    b.Text = text
+    b.TextColor3 = C.White
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 13
+    b.AutoButtonColor = false
+    b.ZIndex = 3
+    b.Parent = content
+
+    Instance.new("UICorner", b).CornerRadius =
+        UDim.new(0, 9)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = C.Gold
+    stroke.Thickness = 1.2
+    stroke.Parent = b
+
+    b.MouseEnter:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.2), {
+            BackgroundColor3 = C.Gold
+        }):Play()
+    end)
+
+    b.MouseLeave:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.2), {
+            BackgroundColor3 = color
+        }):Play()
+    end)
+
+    return b
+end
+
+local confirm = createButton(
+    "Confirm",
+    "✓ CONFIRM",
+    20,
+    Color3.fromRGB(25, 120, 70)
+)
+
+local getKey = createButton(
+    "GetKey",
+    "🎁 GET KEY",
+    210,
+    Color3.fromRGB(155, 40, 50)
+)
+
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(1, -20, 0, 25)
+info.Position = UDim2.fromOffset(10, 195)
+info.BackgroundTransparency = 1
+info.Text = "Click GET KEY to copy the group link."
+info.TextColor3 = C.Muted
+info.Font = Enum.Font.Gotham
+info.TextSize = 11
+info.ZIndex = 3
+info.Parent = content
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 28)
+status.Position = UDim2.fromOffset(10, 225)
+status.BackgroundTransparency = 1
+status.Text = "❄ CHRISTMAS SYSTEM READY"
+status.TextColor3 = C.Green
+status.Font = Enum.Font.GothamBold
+status.TextSize = 11
+status.ZIndex = 3
+status.Parent = content
+
+-- Demo configuration
+local CorrectKey = "12345"
+local GroupLink = "https://www.roblox.com.pt/communities/283084377189/Aizen-Coder-YT"
+
+getKey.MouseButton1Click:Connect(function()
+    if typeof(setclipboard) == "function" then
+        setclipboard(GroupLink)
+        status.Text = "✓ LINK COPIED! JOIN AND RETURN"
+        status.TextColor3 = C.Green
+    else
+        status.Text = "COPY UNAVAILABLE HERE"
+        status.TextColor3 = C.Gold
+    end
+end)
+
+confirm.MouseButton1Click:Connect(function()
+    if keyBox.Text == CorrectKey then
+        status.Text = "🎄 ACCESS GRANTED!"
+        status.TextColor3 = C.Green
+    else
+        status.Text = "✕ INVALID KEY!"
+        status.TextColor3 = C.Red
+    end
+end)
+
+-- Minimize / Restore
+local minimized = false
+
+minimize.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    content.Visible = not minimized
+    minimize.Text = minimized and "+" or "−"
+
+    TweenService:Create(main,
+        TweenInfo.new(0.3, Enum.EasingStyle.Quart),
+        {
+            Size = minimized
+                and UDim2.fromOffset(390, 65)
+                or UDim2.fromOffset(390, 310)
+        }
+    ):Play()
+end)
+
+-- Close
+close.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+-- Drag window using header
+local dragging = false
+local dragStart
+local startPos
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+
+        main.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- Entrance animation
+TweenService:Create(main,
+    TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    {Size = UDim2.fromOffset(390, 310)}
+):Play()
